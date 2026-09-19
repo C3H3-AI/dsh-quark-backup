@@ -1,0 +1,57 @@
+{
+  "name": "dsh-quark-backup",
+  "version": "0.2.0",
+  "description": "Quark Drive (夸克网盘) automatic backup plugin for DeepSeek Harness — scheduled workspace & config backup to cloud with cross-project support.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./client": "./lib/client.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check lib/index.js && node --check lib/quark.js && node --check lib/backup.js"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.1.0-rc.8"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "slots"
+      ],
+      "platform": "web"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "backup",
+    "quark",
+    "夸克网盘",
+    "cloud",
+    "sync"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/C3H3-AI/dsh-quark-backup.git"
+  },
+  "homepage": "https://github.com/C3H3-AI/dsh-quark-backup#readme",
+  "bugs": {
+    "url": "https://github.com/C3H3-AI/dsh-quark-backup/issues"
+  },
+  "author": "财富自由 Agent"
+}
