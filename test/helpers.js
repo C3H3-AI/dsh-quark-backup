@@ -102,3 +102,58 @@ export const mkdirOk = (fid, fullPath = '夸克网盘/DSH-Backup') => line({
   data: { fid, full_path: fullPath },
   action: 'create-folder', type: 'result',
 });
+
+/** 上传失败的 result 行（业务错误：CLI 会 exit 1，但 stdout 仍是合法 NDJSON） */
+export const uploadFail = (msg = '上传操作失败, 失败任务数量: 1') => line({
+  code: -204, msg,
+  data: { successCount: 0 },
+  action: 'upload', type: 'result',
+});
+
+/** browse 的一条 list 行（一条目一行 —— 必须全部收集，不能只取最后一条） */
+export const browseItem = (filename, { fid = 'fid_' + filename, size = 100, fileType = '1' } = {}) => line({
+  code: 0, msg: '成功',
+  data: { fid, filename, size, file_type: fileType, updated_at: 1700000000000 },
+  action: 'browse', type: 'list',
+});
+
+/** browse 的汇总 result 行 */
+export const browseSummary = (total) => line({
+  code: 0, msg: '成功', data: { total },
+  action: 'browse', type: 'result',
+});
+
+/**
+ * get-user-info 的 result 行。
+ * 字段名经静态核对 CLI 源码确认：data.vipInfo.{used,capacity,vipType}
+ * （**不是** total_capacity / use_capacity）
+ */
+export const userInfoOk = ({ used = 0, capacity = 0, vipType = 'NORMAL', nickname = '测试用户' } = {}) => line({
+  code: 0, msg: '成功',
+  data: { vipInfo: { vipType, expiresIn: null, used, capacity }, userInfo: { nickname } },
+  action: 'get-user-info', type: 'result',
+});
+
+/** 下载成功：runner 直接展开 { fileName, filePath } */
+export const downloadOk = (filePath = '/mock/out/a.md', fileName = 'a.md') => line({
+  code: 0, msg: '成功',
+  data: { fileName, filePath },
+  action: 'download', type: 'result',
+});
+
+/** 下载失败 */
+export const downloadFail = (msg = '下载操作失败') => line({
+  code: -305, msg, data: {},
+  action: 'download', type: 'result',
+});
+
+/**
+ * 构造一个 mock 计时器：记录所有 sleep 调用并立即 resolve。
+ * 用途：验证指数退避间隔（1s → 3s → 9s）而**不真的等待**。
+ */
+export function mockSleep() {
+  const delays = [];
+  const fn = async (ms) => { delays.push(ms); };
+  fn.delays = delays;
+  return fn;
+}

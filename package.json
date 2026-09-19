@@ -1,6 +1,6 @@
 {
   "name": "dsh-quark-backup",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Quark Drive (夸克网盘) automatic backup plugin for DeepSeek Harness — scheduled workspace & config backup to cloud with cross-project support.",
   "type": "module",
   "main": "lib/index.js",
@@ -10,8 +10,9 @@
     "./client": "./lib/client.js"
   },
   "scripts": {
-    "test": "node --test",
-    "check": "node --check lib/index.js && node --check lib/quark.js && node --check lib/backup.js"
+    "test": "node --test test/*.test.js",
+    "check": "node --check lib/index.js && node --check lib/quark.js && node --check lib/backup.js",
+    "test:all": "node --test"
   },
   "files": [
     "lib",

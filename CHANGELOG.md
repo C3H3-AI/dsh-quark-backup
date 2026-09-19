@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.3.0] - 2026-09-19
+
+### Added
+- **Backup retry with exponential backoff** (`withRetry` / `backoffDelay` in
+  `lib/quark.js`). `upload()` now retries a failed sync up to 3 attempts total,
+  waiting 1s → 3s → 9s. The retry trail (which attempt, why it failed, how long
+  it waited) is recorded in `stats.lastAttempts` and in each `history` entry, so
+  a flaky network is visible after the fact instead of silently losing a backup.
+  `stats.retriedSyncs` counts syncs that needed a retry.
+  The sleep function is injectable, so tests assert the exact backoff intervals
+  with a mock timer and never actually wait.
+- **Storage usage** (`getStorageUsage`). Reads `get-user-info` and reports
+  `vipInfo.used` / `vipInfo.capacity`; the panel shows "已用 X GB / 共 Y GB"
+  plus a percentage bar. Percent is `null` (not `Infinity`) when capacity is 0,
+  and a missing `vipInfo` is reported as an error rather than a fabricated size.
+  New API action: `storage`.
+- **Manual restore** (`findFile` / `download` / `restore`). Resolves a cloud
+  filename to its FID, then downloads it via `download --fid`. New API action:
+  `restore`.
+- 43 new unit tests (`test/v030.test.js`); 111 total.
+
+### Security
+- Restore refuses to overwrite an existing local file unless the caller passes
+  **both** `overwrite: true` and `confirmed: true`. Without confirmation the
+  request returns `needs_confirm` **before** any CLI call is made, and the
+  existing file is left byte-for-byte untouched (asserted in tests). The default
+  path never passes `--overwrite`, so the CLI auto-renames on collision.
+
+### Fixed
+- Infrastructure failures are distinguished from transient ones. `ENOENT`,
+  `EACCES`/`EPERM`, timeouts and a missing skill directory fail fast (`isFatalError`)
+  instead of burning three attempts — this also preserves the pre-0.3.0 contract
+  that a spawn failure rejects immediately.
+
+### CLI capability notes (verified against `scripts/quark-drive.cjs`, 2026-09-19)
+- `get-user-info` **exists** and emits
+  `{ vipInfo: { vipType, expiresIn, used, capacity }, userInfo: { nickname } }`.
+  The capacity fields are `used` / `capacity` — **not** `total_capacity` /
+  `use_capacity` (those strings do not occur anywhere in the CLI).
+- `download` **exists** but accepts only `--fid`, `--output-dir`, `--overwrite`.
+  There is **no download-by-filename option**, so restore must resolve the name
+  to a FID via `browse` first. It also does not overwrite by default.
+- There is **no** dedicated quota/space command other than `get-user-info`.
+
 ## [0.2.0] - 2026-09-19
 
 ### Fixed

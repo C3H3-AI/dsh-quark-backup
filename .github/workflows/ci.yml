@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: ['**']
+
+# Cancel an in-flight run when the same ref is pushed again.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Zero runtime and dev dependencies: there is intentionally no `npm install`
+      # step. `package-lock.json` is gitignored, so `npm ci` would fail by design.
+      # Tests use only the Node built-in `node:test` runner.
+      - name: Show environment
+        run: |
+          node --version
+          npm --version
+
+      - name: Syntax check
+        run: npm run check
+
+      # ⚠️ Do NOT change this to a bare `node --test`.
+      #
+      # Node's default test-file collection globs include `**/test.js` and
+      # `**/*-test.js`. `scripts/test.js` matches the first and
+      # `scripts/sync-test.js` matches the second — so a bare `node --test`
+      # EXECUTES both of them. They are not tests: they locate the real
+      # quarkclouddrive skill, contact the real Quark API and call
+      # `m.sync('test')`, uploading real files to a real account.
+      #
+      # Constraining the run to `test/*.test.js` keeps CI hermetic (no skill,
+      # no credentials, no network) while still auto-picking up new test files.
+      - name: Unit tests
+        run: node --test test/*.test.js

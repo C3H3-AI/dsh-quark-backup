@@ -11,6 +11,16 @@
  * 仅在你明确想手动验证端到端流程时才运行本脚本。
  * 开源发布前建议删除本文件。
  */
+
+// ⛔ 运行时守卫：这些脚本会【真实上传/下载】夸克网盘文件。
+// 必须显式设置环境变量才允许运行，防止被误当测试执行。
+if (process.env.ALLOW_REAL_UPLOAD !== 'yes') {
+  console.error('\n⛔ 拒绝执行：本脚本会真实操作夸克网盘。');
+  console.error('   如确需运行（真实上传/下载），请显式设置：');
+  console.error('     ALLOW_REAL_UPLOAD=yes node ' + import.meta.url.replace('file://','') + '\n');
+  process.exit(2);
+}
+
 import BackupManager from '../lib/backup.js';
 
 const logger = {

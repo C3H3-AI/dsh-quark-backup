@@ -170,3 +170,9 @@ node --check lib/index.js && node --check lib/quark.js && node --check lib/backu
 ## License
 
 MIT
+
+## 参与贡献
+
+- [贡献指南](CONTRIBUTING.md) —— 代码约定、提交前 checklist
+  （**注意**：`scripts/*.js` 会真实上传网盘，不要当测试跑）
+- [发布流程](docs/RELEASING.md) —— 面向维护者
