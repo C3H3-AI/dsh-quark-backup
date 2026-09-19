@@ -482,3 +482,65 @@ describe('logout', () => {
     assert.equal(r.ok, true);
   });
 });
+
+describe('listDir（云端备份浏览）', () => {
+  test('★回归：多条 list 行必须全部收集，不能只取最后一条', async () => {
+    // browse 的 list 类型是「一条目一行」，若像 result 那样只取最后一条，
+    // 7 天的备份只会显示 1 个。这里用 3 条锁死该行为。
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [
+        line({ code: 0, msg: '成功', data: { fid: 'a1', filename: '20260919', file_type: '0', size: 0 }, action: 'browse', type: 'list' }) +
+        line({ code: 0, msg: '成功', data: { fid: 'a2', filename: '20260918', file_type: '0', size: 0 }, action: 'browse', type: 'list' }) +
+        line({ code: 0, msg: '成功', data: { fid: 'a3', filename: '20260917', file_type: '0', size: 0 }, action: 'browse', type: 'list' }) +
+        line({ code: 0, msg: '成功', data: { total: 3, hasMore: false }, action: 'browse', type: 'result' }),
+      ],
+    });
+    const r = await drive.listDir('root');
+    assert.equal(r.ok, true);
+    assert.equal(r.items.length, 3, '三天备份必须都解析出来');
+    assert.equal(r.total, 3);
+    assert.deepEqual(r.items.map((i) => i.name), ['20260919', '20260918', '20260917']);
+  });
+
+  test('目录与文件能被区分（file_type 0=目录）', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [
+        line({ code: 0, msg: '成功', data: { fid: 'd1', filename: 'a-dir', file_type: '0' }, action: 'browse', type: 'list' }) +
+        line({ code: 0, msg: '成功', data: { fid: 'f1', filename: 'b.zip', file_type: '1', size: 1024 }, action: 'browse', type: 'list' }) +
+        line({ code: 0, msg: '成功', data: { total: 2 }, action: 'browse', type: 'result' }),
+      ],
+    });
+    const r = await drive.listDir('root');
+    assert.equal(r.items[0].isDir, true);
+    assert.equal(r.items[1].isDir, false);
+    assert.equal(r.items[1].size, 1024);
+  });
+
+  test('空目录 → ok=true 且 items 为空（不是错误）', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: 0, msg: '成功', data: { total: 0, hasMore: false }, action: 'browse', type: 'result' })],
+    });
+    const r = await drive.listDir('root');
+    assert.equal(r.ok, true);
+    assert.equal(r.items.length, 0);
+  });
+
+  test('CLI 失败 → ok=false 且带可读 message，不抛', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [() => { const e = new Error('boom'); e.code = 1; e.stdout = ''; return e; }],
+    });
+    const r = await drive.listDir('root');
+    assert.equal(r.ok, false);
+    assert.ok(r.message);
+  });
+
+  test('会把自己传的 fid 作为 --parent-fid 传给 CLI', async () => {
+    const { drive, exec } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: 0, msg: '成功', data: { total: 0 }, action: 'browse', type: 'result' })],
+    });
+    await drive.listDir('MY-FID-42');
+    const args = exec.calls[0].args;
+    assert.ok(args.includes('--parent-fid'));
+    assert.ok(args.includes('MY-FID-42'));
+  });
+});
