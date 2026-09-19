@@ -374,3 +374,111 @@ describe('文件与边界处理', () => {
     assert.equal(r.code, -104);
   });
 });
+
+// ══════════════════════════════════════════════════════════════
+// 授权流程（[新增 2026-09-19]）—— 让用户无需命令行即可登录
+// ══════════════════════════════════════════════════════════════
+
+describe('authStatus', () => {
+  test('已授权：code -118 + 括号里的账号名 → authorized=true 且带 account', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: -118, msg: '你已授权夸克网盘账号（夸父7204），若想切换账号，请先解除授权', action: 'login', type: 'result', data: {} })],
+    });
+    const r = await drive.authStatus();
+    assert.equal(r.authorized, true);
+    assert.equal(r.account, '夸父7204');
+  });
+
+  test('未授权：消息里带授权链接 → authorized=false 且回传 authUrl', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: 0, msg: '请访问 https://pan.quark.cn/authorize?x=1 完成授权', action: 'login', type: 'result', data: {} })],
+    });
+    const r = await drive.authStatus();
+    assert.equal(r.authorized, false);
+    assert.ok(String(r.authUrl).includes('pan.quark.cn'));
+  });
+
+  test('★回归：CLI 非零退出但 stdout 是合法 NDJSON → 不抛错，仍能读到 code', async () => {
+    // CLI 对业务错误（如已授权、码无效）返回 exit 1，但 stdout 是完整 result 行。
+    // 修复前 _cli 直接抛错 → 调用方只能看到 "Command failed"，拿不到 account。
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [() => {
+        const e = new Error('Command failed: login');
+        e.code = 1;
+        e.stdout = line({ code: -118, msg: '你已授权夸克网盘账号（夸父7204）', action: 'login', type: 'result', data: {} }).trim();
+        return e;
+      }],
+    });
+    const r = await drive.authStatus();   // 不应抛
+    assert.equal(r.authorized, true);
+    assert.equal(r.account, '夸父7204');
+  });
+
+  test('基础设施错误（无 stdout）→ authorized=false 且带 message，不崩', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [() => {
+        const e = new Error('ENOENT: node not found');
+        e.code = 1;
+        e.stdout = '';
+        return e;
+      }],
+    });
+    const r = await drive.authStatus();
+    assert.equal(r.authorized, false);
+    assert.ok(r.message, '应给出可读的失败原因');
+  });
+});
+
+describe('loginWithToken', () => {
+  test('空授权码 → 不发 CLI 请求，直接返回失败', async () => {
+    const { drive, exec } = await makeDrive(QuarkDrive, { stdoutQueue: [''] });
+    const r = await drive.loginWithToken('   ');
+    assert.equal(r.ok, false);
+    assert.equal(exec.calls.length, 0, '空码不应触发 CLI 调用');
+  });
+
+  test('code 0 → 成功', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: 0, msg: '登录成功', action: 'login', type: 'result', data: {} })],
+    });
+    const r = await drive.loginWithToken('good-token');
+    assert.equal(r.ok, true);
+  });
+
+  test('code -118（本来就已授权）→ 同样视为成功', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: -118, msg: '你已授权', action: 'login', type: 'result', data: {} })],
+    });
+    const r = await drive.loginWithToken('t');
+    assert.equal(r.ok, true);
+  });
+
+  test('其他错误码 → 失败并带可读原因', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: -400, msg: '授权码无效', action: 'login', type: 'result', data: {} })],
+    });
+    const r = await drive.loginWithToken('bad');
+    assert.equal(r.ok, false);
+    assert.ok(String(r.message).includes('无效'));
+  });
+
+  test('授权码会被传给 CLI 的 --token 参数', async () => {
+    const { drive, exec } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: 0, msg: 'ok', action: 'login', type: 'result', data: {} })],
+    });
+    await drive.loginWithToken('MY-TOKEN-123');
+    const args = exec.calls[0].args;
+    assert.ok(args.includes('--token'), '应包含 --token');
+    assert.ok(args.includes('MY-TOKEN-123'), '应带上授权码原值');
+  });
+});
+
+describe('logout', () => {
+  test('code 0 → 成功', async () => {
+    const { drive } = await makeDrive(QuarkDrive, {
+      stdoutQueue: [line({ code: 0, msg: '已解除授权', action: 'unauthorize', type: 'result', data: {} })],
+    });
+    const r = await drive.logout();
+    assert.equal(r.ok, true);
+  });
+});
